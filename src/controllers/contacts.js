@@ -1,5 +1,6 @@
 import * as contactServices from '../services/contacts.js';
 import createHttpError from 'http-errors';
+import { saveFileToCloudinary } from '../utils/saveFileToCloudinary.js';
 
 export const getContactsController = async (req, res) => {
     const { page, perPage, sortBy, sortOrder, isFavourite, type } = req.query;
@@ -47,9 +48,16 @@ export const getContactByIdController = async (req, res) => {
 
 export const createContactController = async (req, res) => {
     const userId = req.user._id;
+    let photo = null;
+
+    if (req.file) {
+        photo = await saveFileToCloudinary(req.file);
+    }
+
     const contact = await contactServices.createContact({
         ...req.body,
         userId,
+        photo,
     });
 
     res.status(201).json({
@@ -62,11 +70,16 @@ export const createContactController = async (req, res) => {
 export const updateContactController = async (req, res) => {
     const { contactId } = req.params;
     const userId = req.user._id;
-    const result = await contactServices.updateContact(
-        contactId,
-        userId,
-        req.body,
-    );
+    let photo = null;
+
+    if (req.file) {
+        photo = await saveFileToCloudinary(req.file);
+    }
+
+    const result = await contactServices.updateContact(contactId, userId, {
+        ...req.body,
+        photo: photo || req.body.photo,
+    });
 
     if (!result) {
         throw createHttpError(404, 'Contact not found');

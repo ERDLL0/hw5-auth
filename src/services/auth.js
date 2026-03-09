@@ -1,8 +1,11 @@
 import bcrypt from 'bcrypt';
+import process from 'node:process';
 import crypto from 'node:crypto';
+import jwt from 'jsonwebtoken';
 import createHttpError from 'http-errors';
 import { UsersCollection } from '../db/models/user.js';
 import { SessionsCollection } from '../db/models/session.js';
+import { sendEmail } from '../utils/sendEmail.js';
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
@@ -85,4 +88,65 @@ export const refreshUsersSession = async ({ sessionId, refreshToken }) => {
         userId: session.userId,
         ...newSession,
     });
+};
+
+export const requestResetToken = async (email) => {
+    const user = await UsersCollection.findOne({ email });
+    if (!user) {
+        throw createHttpError(404, 'User not found!');
+    }
+
+    const resetToken = jwt.sign(
+        {
+            sub: user._id,
+            email,
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: '5m' },
+    );
+
+    const resetLink = `${process.env.APP_DOMAIN}/reset-password?token=${resetToken}`;
+
+    try {
+        await sendEmail({
+            to: email,
+            subject: 'Reset your password',
+            html: `<p>Click <a href="${resetLink}">here</a> to reset your password!</p>`,
+        });
+    } catch (err) {
+        console.error(err);
+        throw createHttpError(
+            500,
+            'Failed to send the email, please try again later.',
+        );
+    }
+};
+
+export const resetPassword = async (payload) => {
+    let entries;
+
+    try {
+        entries = jwt.verify(payload.token, process.env.JWT_SECRET);
+    } catch (err) {
+        if (err instanceof Error) throw createHttpError(401, 'Token is expired or invalid.');
+        throw err;
+    }
+
+    const user = await UsersCollection.findOne({
+        email: entries.email,
+        _id: entries.sub,
+    });
+
+    if (!user) {
+        throw createHttpError(404, 'User not found!');
+    }
+
+    const encryptedPassword = await bcrypt.hash(payload.password, 10);
+
+    await UsersCollection.updateOne(
+        { _id: user._id },
+        { password: encryptedPassword },
+    );
+
+    await SessionsCollection.deleteMany({ userId: user._id });
 };
