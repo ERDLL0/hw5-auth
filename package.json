@@ -2,6 +2,7 @@
     "name": "hw3-crud",
     "version": "1.0.0",
     "description": "Contacts REST API with MongoDB",
+    "author": "Anonim Geliştirici",
     "main": "src/server.js",
     "type": "module",
     "scripts": {
