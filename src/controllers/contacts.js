@@ -76,10 +76,14 @@ export const updateContactController = async (req, res) => {
         photo = await saveFileToCloudinary(req.file);
     }
 
-    const result = await contactServices.updateContact(contactId, userId, {
-        ...req.body,
-        photo: photo || req.body.photo,
-    });
+    const payload = { ...req.body };
+    if (photo) {
+        payload.photo = photo;
+    } else if (req.body.photo) {
+        payload.photo = req.body.photo;
+    }
+
+    const result = await contactServices.updateContact(contactId, userId, payload);
 
     if (!result) {
         throw createHttpError(404, 'Contact not found');

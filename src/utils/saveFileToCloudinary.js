@@ -10,9 +10,12 @@ cloudinary.config({
 });
 
 export const saveFileToCloudinary = async (file) => {
-    const response = await cloudinary.uploader.upload(file.path, {
-        folder: 'contacts',
-    });
-    await fs.unlink(file.path);
-    return response.secure_url;
+    try {
+        const response = await cloudinary.uploader.upload(file.path, {
+            folder: 'contacts',
+        });
+        return response.secure_url;
+    } finally {
+        await fs.unlink(file.path);
+    }
 };
